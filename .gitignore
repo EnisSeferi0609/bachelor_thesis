@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# Data (processed outputs are regenerable)
+data/processed/*.parquet
+
+# Outputs (all regenerable via pipeline — keep directory structure only)
+outputs/**
+!outputs/**/
+!outputs/**/.gitkeep
+
+# Thesis
+/thesis/
+
+# Personal notes
+notes.md
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Quarto
+.quarto/
+
+# Logs
+*.log

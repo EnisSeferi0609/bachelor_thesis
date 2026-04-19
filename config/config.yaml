@@ -1,0 +1,153 @@
+# Project Configuration
+
+project:
+  name: "bachelor_thesis"
+  description: "Can financial market volatility serve as an early warning indicator for economic downturns"
+
+# Data Paths
+paths:
+  raw_data: "data/raw/"
+  processed_data: "data/processed/"
+  figures: "outputs/figures/"
+  tables: "outputs/tables/"
+  models: "outputs/models/"
+
+# Data Parameters
+data:
+  country: "DEU"
+  start_date: "1999-01"
+  end_date: "2022-09"
+  frequency: "monthly"
+
+  # Source files
+  dax:
+    filename: "yfinance_dax_daily.csv"
+  interest_rates:
+    filename: "oecd_interest_rates.csv"
+  business_confidence:
+    filename: "oecd_business_confidence.csv"
+  cpi:
+    filename: "oecd_consumer_price.csv"
+  eurostoxx50:
+    filename: "ecb_eurostoxx50.csv"
+  vstoxx:
+    filename: "STOXX_VSTOXX.txt"
+  bund_yield:
+    filename: "bundesbank_rendite_10y_staatsanleihe.csv"
+  credit_spread:
+    filename: "FRED_euro_high_yield_credit_spread.csv"
+  usd_eur:
+    filename: "ecb_usd_exchange_rate.xml"
+
+  # Real GDP YoY growth (OECD QNA, quarterly, seasonally adjusted)
+  gdp:
+    filename: "oecd_real_gdp_growth_yoy.csv"
+
+  # Forecast horizons (months)
+  horizons: [1, 3]
+
+# Feature Groups
+features:
+  # Panel A: Benchmark features (traditional macro-financial predictors)
+  benchmark:
+    - "term_spread"
+    - "long_rate"
+    - "equity_returns"
+    - "sx5e_returns"
+    - "business_confidence"
+    - "cpi_inflation"
+    - "credit_spread"
+    - "fx_returns"
+
+  # Panel B: Volatility features
+  volatility:
+    - "vstoxx"
+    - "rv_dax"
+    # rv_bund_10y dropped: Bundesbank daily data unavailable before Oct 2001
+    - "rv_usd_eur"
+  
+  # Feature sets for paired inclusion design
+  sets:
+    benchmark: ["benchmark"]                    # Panel A only
+    challenger: ["benchmark", "volatility"]     # Panel A + B
+
+# Model Configuration
+models:
+  # Logit: Parametric baseline
+  logit:
+    enabled: true
+    hyperparameters:
+      C: [0.001, 0.01, 0.1, 1.0, 10.0, 100.0]
+
+  # Elastic Net: Regularized linear (subsumes Lasso and Ridge via l1_ratio)
+  elasticnet:
+    enabled: true
+    hyperparameters:
+      C: [0.001, 0.01, 0.1, 1.0, 10.0]
+      l1_ratio: [0.0, 0.25, 0.5, 0.75, 1.0]
+
+  # Random Forest: Ensemble (bagging)
+  random_forest:
+    enabled: true
+    hyperparameters:
+      n_estimators: [50, 100, 200]
+      max_depth: [3, 5, 10, 20]
+      min_samples_leaf: [5, 10, 20]
+
+  # Gradient Boosting: Ensemble (boosting)
+  gradient_boosting:
+    enabled: true
+    hyperparameters:
+      n_estimators: [50, 100, 200]
+      max_depth: [3, 5, 10]
+      learning_rate: [0.01, 0.05, 0.1]
+      subsample: [0.8, 1.0]
+
+# Training Configuration
+training:
+  # Expanding window strategy
+  expanding_window:
+    initial_train_size: 60
+    refit_every: 12
+
+  # Preprocessing
+  preprocessing:
+    scaling: "standard"          # StandardScaler fit on training data only (inside Pipeline)
+    class_weight: null           # No class weighting; natural class distribution preserved for probability calibration
+
+  # Hyperparameter tuning
+  hyperparameter_tuning:
+    method: "TimeSeriesSplit"    # Avoid look-ahead bias (no standard k-fold)
+    scoring: "brier_score"
+    n_splits: 5
+
+# Evaluation
+evaluation:
+  # Primary metrics
+  primary_metrics:
+    - "brier_score"
+    - "auc_roc"
+  
+  # Secondary metrics (at optimal threshold)
+  secondary_metrics:
+    - "precision"
+    - "recall"
+    - "f1_score"
+  
+  # Threshold selection
+  threshold:
+    method: "youden_j"
+    selection_set: "train"
+  
+  # Statistical testing
+  diebold_mariano:
+    comparison: "benchmark_vs_challenger" 
+    loss: "squared"
+    standard_errors: "HAC"
+
+# Output Structure
+output:
+  models:
+    results_dir: "outputs/models/results/"     # Per-model prediction results (probabilities, actuals)
+    tuned_dir: "outputs/models/tuned/"         # Best hyperparameters per model, horizon, feature set
+    readme: "outputs/models/README.md"
